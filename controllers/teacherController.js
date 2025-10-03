@@ -101,7 +101,6 @@ const createTeacher = async (req, res) => {
     console.log('Create teacher request body:', req.body);
     
     const {
-      
       name,
       email,
       phoneNumber,
@@ -109,14 +108,14 @@ const createTeacher = async (req, res) => {
       identity,
       dob,
       password,
-      teacherPositionCode,
+      teacherPositionCodes,
       degrees,
       startDate,
       endDate
     } = req.body;
 
     console.log('Extracted fields:', {
-      name, email, password, teacherPositionCode
+      name, email, password, teacherPositionCodes
     });
 
     if (!name || !email || !password) {
@@ -137,24 +136,27 @@ const createTeacher = async (req, res) => {
       });
     }
 
-    let teacherPosition = null;
-    if (teacherPositionCode) {
-      console.log('Looking for position with code:', teacherPositionCode.toUpperCase());
+    let teacherPositions = [];
+    if (teacherPositionCodes && Array.isArray(teacherPositionCodes) && teacherPositionCodes.length > 0) {
+      console.log('Looking for positions with codes:', teacherPositionCodes);
       
-      teacherPosition = await TeacherPosition.findOne({ 
-        code: teacherPositionCode.toUpperCase()
-      });
-      
-      console.log('Found position:', teacherPosition);
-      
-      if (!teacherPosition) {
-        const allPositions = await TeacherPosition.find({});
-        console.log('Available positions:', allPositions.map(p => ({ code: p.code, name: p.name })));
-        
-        return res.status(400).json({
-          success: false,
-          message: 'Vị trí công tác không tồn tại'
+      for (const code of teacherPositionCodes) {
+        const position = await TeacherPosition.findOne({ 
+          code: code.toUpperCase()
         });
+        
+        if (position) {
+          teacherPositions.push(position._id);
+        } else {
+          console.log('Position not found:', code);
+          const allPositions = await TeacherPosition.find({});
+          console.log('Available positions:', allPositions.map(p => ({ code: p.code, name: p.name })));
+          
+          return res.status(400).json({
+            success: false,
+            message: `Vị trí công tác không tồn tại: ${code}`
+          });
+        }
       }
     }
 
@@ -183,7 +185,7 @@ const createTeacher = async (req, res) => {
     const newTeacher = new Teacher({
       userId: savedUser._id,
       code: teacherCode,
-      teacherPositionsId: teacherPosition ? [teacherPosition._id] : [],
+      teacherPositionsId: teacherPositions,
       degrees: degrees && degrees.length > 0 ? degrees.filter(degree => 
         degree.type && degree.school && degree.major
       ) : [],
